@@ -234,9 +234,14 @@ export function StepSlider({ label, hint, steps, value, onChange, format = fmtVo
 
 export function WatchLine({ watch }) {
   if (!watch) return null;
-  const names = watch.stream.length ? watch.stream : null;
-  if (!names) return null;
-  return <div className="watchline" title={`Streaming on ${names.join(', ')}${watch.complete ? '' : ' (partial list)'}`}><span className="dot" />{names.slice(0, 2).join(', ')}{names.length > 2 ? ` +${names.length - 2}` : ''}</div>;
+  const free = watch.free || [];
+  // YouTube first: it is the free option most people already have.
+  const freeName = free.find((n) => /youtube/i.test(n)) || free[0];
+  const names = watch.stream;
+  if (!names.length && !freeName) return null;
+  const tip = [freeName && `Free on ${free.join(', ')}`, names.length && `Streaming on ${names.join(', ')}`].filter(Boolean).join(' · ') + (watch.complete ? '' : ' (partial list)');
+  const shown = [freeName && `Free on ${freeName.replace(/ free$/i, '')}`, ...names].filter(Boolean);
+  return <div className="watchline" title={tip}><span className="dot" />{shown.slice(0, 2).join(', ')}{shown.length > 2 ? ` +${shown.length - 2}` : ''}</div>;
 }
 
 export function Slider({ label, hint, value, onChange, min = 0, max = 100, step = 5, format = (v) => v, offLabel = 'Any', disabled, disabledNote }) {

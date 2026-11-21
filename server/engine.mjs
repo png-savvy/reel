@@ -104,18 +104,24 @@ export function reelScore(t) {
   return Math.round(parts.reduce((s, p) => s + p[0] * p[1], 0) / w);
 }
 
+// Free services, best-known first; the long tail of tiny ad channels is cut off.
+const FREE_ORDER = [/youtube/i, /tubi/i, /pluto/i, /roku/i, /prime video free/i, /plex/i, /fandango/i, /kanopy/i, /hoopla/i];
+function freeFirst(names) {
+  const rank = (n) => { const i = FREE_ORDER.findIndex((re) => re.test(n)); return i < 0 ? 99 : i; };
+  return [...names].sort((a, b) => rank(a) - rank(b)).slice(0, 8);
+}
 /** Streaming availability: TMDB (JustWatch data, complete) when connected, else RT's partner list (partial). */
 function whereToWatch(t) {
   try {
     if (t.providers) {
       const p = JSON.parse(t.providers);
-      return { source: 'tmdb', complete: true, link: p.link, stream: p.stream.map((x) => x.name), rent: p.rent.map((x) => x.name) };
+      return { source: 'tmdb', complete: true, link: p.link, stream: p.stream.map((x) => x.name), free: freeFirst((p.free || []).map((x) => x.name)), rent: p.rent.map((x) => x.name) };
     }
-    if (t.tmdb_checked) return { source: 'tmdb', complete: true, stream: [], rent: [] };
+    if (t.tmdb_checked) return { source: 'tmdb', complete: true, stream: [], free: [], rent: [] };
     if (t.rt_watch) {
       const w = JSON.parse(t.rt_watch).map((x) => ({ ...x, name: x.name.replace(/ Us$/, '').replace(/ Plus\b/, '+').replace(/^Amc\b/, 'AMC').replace(/^Mgm\b/, 'MGM') }));
       // RT's "showtimes" tile also appears for one-off re-releases, so it is only ever surfaced as a "check showtimes" link.
-      return { source: 'rt', complete: false, stream: w.filter((x) => x.kind === 'stream').map((x) => x.name), rent: w.filter((x) => x.kind === 'rent').map((x) => x.name), showtimes: w.some((x) => x.kind === 'theater') };
+      return { source: 'rt', complete: false, free: [], stream: w.filter((x) => x.kind === 'stream').map((x) => x.name), rent: w.filter((x) => x.kind === 'rent').map((x) => x.name), showtimes: w.some((x) => x.kind === 'theater') };
     }
   } catch { /* fall through */ }
   return null;

@@ -294,7 +294,11 @@ function acronymHits(q, type) {
 app.get('/api/search', needCatalog, wrap((req, res) => {
   const q = String(req.query.q || '').trim().replace(/["*():^]/g, ' ').trim();
   if (!q) return res.json({ items: [] });
-  const match = q.split(/\s+/).map((w) => `"${w}"*`).join(' ');
+  const phrase = (words) => words.map((w) => `"${w}"*`).join(' ');
+  const words = q.split(/\s+/);
+  // People add or drop "the" freely ("the backrooms" for "Backrooms"), so also search without leading/filler articles.
+  const core = words.filter((w) => !/^(the|a|an)$/i.test(w));
+  const match = core.length && core.length < words.length ? `(${phrase(words)}) OR (${phrase(core)})` : phrase(words);
   const type = req.query.type;
   const ids = db.prepare(`SELECT t.id FROM titles_fts f JOIN titles t ON t.rowid = f.rowid WHERE titles_fts MATCH ? ${type === 'movie' || type === 'tv' ? 'AND t.type = ?' : ''}
     ORDER BY (lower(t.title) = lower(?)) DESC, t.votes DESC LIMIT 12`).all(...[match, ...(type === 'movie' || type === 'tv' ? [type] : []), q]).map((r) => r.id);

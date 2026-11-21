@@ -116,14 +116,16 @@ export function TitleModal({ id, onClose }) {
 function WhereToWatch({ item, pending }) {
   const { status, openSettings } = useApp();
   const w = item.watch;
-  const logos = Object.fromEntries([...(item.providers?.stream || []), ...(item.providers?.rent || [])].map((p) => [p.name, p.logo]));
+  const logos = Object.fromEntries([...(item.providers?.stream || []), ...(item.providers?.free || []), ...(item.providers?.rent || [])].map((p) => [p.name, p.logo]));
   const list = (names) => names.map((n) => <span className="prov" key={n}>{logos[n] && <img src={logos[n]} alt="" />}{n}</span>);
   if (!w) return pending ? null : <section className="watch"><h3>Where to watch</h3><p className="muted small">{status.sources.rt || status.sources.tmdb ? 'No availability info found for this title.' : <>Turn on a score source in <button className="link" onClick={openSettings}>Settings</button> to see streaming availability.</>}</p></section>;
-  const nothing = !w.stream.length && !w.rent.length;
+  const free = w.free || [];
+  const nothing = !w.stream.length && !w.rent.length && !free.length;
   return (
     <section className="watch">
       <h3>Where to watch <small className="muted">{w.complete ? `${status.settings.region || 'US'} · data from JustWatch via TMDB` : 'US'}</small></h3>
       {w.stream.length > 0 && <div className="prov-row"><span className="prov-kind">Stream</span>{list(w.stream)}</div>}
+      {free.length > 0 && <div className="prov-row"><span className="prov-kind">Free</span>{list(free)}</div>}
       {w.rent.length > 0 && <div className="prov-row"><span className="prov-kind">Rent / buy</span>{list(w.rent)}</div>}
       {w.showtimes && <p className="muted small">Rotten Tomatoes lists showtimes for this title, which can mean a current release or just a limited re-release. {item.rtUrl && <a href={item.rtUrl} target="_blank" rel="noreferrer">Check showtimes ↗</a>}</p>}
       {nothing && <p className="muted small">{w.complete ? 'Not on any streaming service in your region right now.' : 'No services listed.'}</p>}

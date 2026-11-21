@@ -36,6 +36,10 @@ for (const [col, kind] of [['rt_watch', 'TEXT'], ['csm_checked', 'INTEGER'], ['c
 if (!db.prepare("SELECT 1 FROM settings WHERE key='ratedBackfill'").get()) {
   db.exec("UPDATE ext SET tmdb_checked = NULL WHERE tmdb_checked IS NOT NULL AND rated IS NULL; INSERT INTO settings (key, value) VALUES ('ratedBackfill', '1')");
 }
+// One-off: titles looked up on TMDB before free-to-watch services were collected get looked up again.
+if (!db.prepare("SELECT 1 FROM settings WHERE key='freeBackfill'").get()) {
+  db.exec("UPDATE ext SET tmdb_checked = NULL WHERE tmdb_checked IS NOT NULL; INSERT INTO settings (key, value) VALUES ('freeBackfill', '1')");
+}
 // One-off: VidAngel availability now comes from their sitemap; forget answers from the old lookup.
 if (!db.prepare("SELECT 1 FROM settings WHERE key='vaSitemap'").get()) {
   db.exec("UPDATE ext SET va_checked = NULL; INSERT INTO settings (key, value) VALUES ('vaSitemap', '1')");

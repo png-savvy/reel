@@ -184,6 +184,8 @@ async function fetchTmdb(title, key) {
       providers: wp ? JSON.stringify({
         link: wp.link,
         stream: (wp.flatrate || []).map((p) => ({ name: p.provider_name, logo: `https://image.tmdb.org/t/p/w92${p.logo_path}` })),
+        // Free to watch: no subscription needed (usually with ads) — YouTube, Tubi, Pluto TV and the like.
+        free: [...new Map([...(wp.free || []), ...(wp.ads || [])].map((p) => [p.provider_name, p])).values()].map((p) => ({ name: p.provider_name, logo: `https://image.tmdb.org/t/p/w92${p.logo_path}` })),
         rent: (wp.rent || []).slice(0, 4).map((p) => ({ name: p.provider_name, logo: `https://image.tmdb.org/t/p/w92${p.logo_path}` })),
       }) : null,
       cast: JSON.stringify((d.credits?.cast || []).slice(0, 8).map((c) => c.name)),
