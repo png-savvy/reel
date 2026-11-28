@@ -313,7 +313,13 @@ app.get('/api/library', needCatalog, wrap((req, res) => {
   const rated = db.prepare('SELECT title_id FROM ratings WHERE value != 0 ORDER BY ts DESC').all().map((r) => r.title_id);
   const watch = db.prepare('SELECT title_id FROM watchlist ORDER BY ts DESC').all().map((r) => r.title_id);
   const hidden = db.prepare('SELECT title_id FROM dismissed ORDER BY ts DESC').all().map((r) => r.title_id);
-  res.json({ rated: decorated(rated), watchlist: decorated(watch), dismissed: decorated(hidden) });
+  const log = db.prepare('SELECT title_id, added, removed, reason FROM watchlist_log ORDER BY removed DESC').all();
+  const ratedAt = Object.fromEntries(db.prepare('SELECT title_id, ts FROM ratings WHERE value != 0').all().map((r) => [r.title_id, r.ts]));
+  res.json({
+    rated: decorated(rated), watchlist: decorated(watch), dismissed: decorated(hidden), ratedAt,
+    removed: decorated(log.map((r) => r.title_id)),
+    removedInfo: Object.fromEntries(log.map((r) => [r.title_id, { added: r.added, removed: r.removed, reason: r.reason }])),
+  });
 }));
 
 app.get('/api/taste', needCatalog, wrap((req, res) => {
@@ -372,17 +378,30 @@ app.post('/api/rate', wrap((req, res) => {
   if (value === null || value === undefined) db.prepare('DELETE FROM ratings WHERE title_id=?').run(id);
   else {
     db.prepare('INSERT INTO ratings (title_id,value,ts) VALUES (?,?,?) ON CONFLICT(title_id) DO UPDATE SET value=excluded.value, ts=excluded.ts').run(id, clampRating(value), Date.now());
-    if (value !== 0) db.prepare('DELETE FROM watchlist WHERE title_id=?').run(id);
+    if (value !== 0) leaveWatchlist(id, 'watched');
   }
   bustLists();
   // Loved titles feed "fans also liked" links when TMDB is connected.
   if (value > 0 && sourcesEnabled().tmdb) enrich(rowsByIds([id]), { only: ['tmdb'] }).then(invalidateProfile).catch(() => {});
   res.json({ ok: true });
 }));
+// Taking a title off the watchlist keeps a record of it (My list → Watchlist → Removed).
+function leaveWatchlist(id, reason) {
+  const row = db.prepare('SELECT ts FROM watchlist WHERE title_id=?').get(id);
+  if (!row) return;
+  db.prepare('INSERT INTO watchlist_log (title_id,added,removed,reason) VALUES (?,?,?,?) ON CONFLICT(title_id) DO UPDATE SET added=excluded.added, removed=excluded.removed, reason=excluded.reason').run(id, row.ts, Date.now(), reason);
+  db.prepare('DELETE FROM watchlist WHERE title_id=?').run(id);
+}
 const clampRating = (v) => ([2, 1, 0, -1, -2, 9].includes(+v) ? +v : 0);
 app.post('/api/watchlist', wrap((req, res) => {
-  if (req.body.on) db.prepare('INSERT OR IGNORE INTO watchlist (title_id,ts) VALUES (?,?)').run(req.body.id, Date.now());
-  else db.prepare('DELETE FROM watchlist WHERE title_id=?').run(req.body.id);
+  if (req.body.on) {
+    db.prepare('INSERT OR IGNORE INTO watchlist (title_id,ts) VALUES (?,?)').run(req.body.id, Date.now());
+    db.prepare('DELETE FROM watchlist_log WHERE title_id=?').run(req.body.id);
+  } else leaveWatchlist(req.body.id, 'removed');
+  res.json({ ok: true });
+}));
+app.post('/api/watchlist/forget', wrap((req, res) => {
+  db.prepare('DELETE FROM watchlist_log WHERE title_id=?').run(req.body.id);
   res.json({ ok: true });
 }));
 app.post('/api/dismiss', wrap((req, res) => {

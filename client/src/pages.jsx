@@ -404,7 +404,7 @@ export function Library() {
   const file = useRef();
   const reload = useCallback(() => { api.library().then(setData); api.taste(type).then(setTaste); }, [type]);
   useEffect(() => { reload(); }, [reload]);
-  useEffect(() => { if (version) { const t = setTimeout(() => api.taste(type).then(setTaste), 600); return () => clearTimeout(t); } }, [version, type]);
+  useEffect(() => { if (version) { const t = setTimeout(reload, 600); return () => clearTimeout(t); } }, [version, reload]);
 
   const onImport = async (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -420,13 +420,15 @@ export function Library() {
   if (!data) return <div className="page"><div className="spinner" /></div>;
   const rated = data.rated.map(merge).filter((x) => x.myRating && x.type === type && (filter === 'all' || x.myRating === +filter));
   const watchlist = (watch || []).map(merge).filter((x) => x.watchlisted && x.type === type);
+  const day = (ts) => (ts ? new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '');
+  const removed = (data.removed || []).map(merge).filter((x) => !x.watchlisted && x.type === type);
   const hidden = data.dismissed.map(merge).filter((x) => x.dismissed !== false && x.type === type);
   const maxW = taste ? Math.max(0.5, ...taste.genres.map((g) => Math.abs(g.weight))) : 1;
 
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>My list</h1><p className="muted">Your watchlist, everything you’ve rated, and what Reel has learned about your taste in {noun(type)}.</p></div>
+        <div><h1>My list</h1><p className="muted">Your watchlist, everything you’ve watched, and what Reel has learned about your taste in {noun(type)}.</p></div>
         <div>
           <input type="file" accept=".csv,text/csv" hidden ref={file} onChange={onImport} />
           <button className="btn" onClick={() => file.current.click()} title="IMDb ratings export or Letterboxd ratings.csv">Import ratings (CSV)</button>
@@ -453,23 +455,44 @@ export function Library() {
 
       <div className="tabs">
         <button className={tab === 'watchlist' ? 'on' : ''} onClick={() => setTab('watchlist')}>Watchlist <span className="count">{watchlist.length}</span></button>
-        <button className={tab === 'rated' ? 'on' : ''} onClick={() => setTab('rated')}>Rated <span className="count">{data.rated.map(merge).filter((x) => x.myRating && x.type === type).length}</span></button>
+        <button className={tab === 'rated' ? 'on' : ''} onClick={() => setTab('rated')}>Watched <span className="count">{data.rated.map(merge).filter((x) => x.myRating && x.type === type).length}</span></button>
         <button className={tab === 'hidden' ? 'on' : ''} onClick={() => setTab('hidden')}>Hidden <span className="count">{hidden.length}</span></button>
         {tab === 'rated' && <div className="seg small right">{[{ v: 'all', l: 'All' }, ...RATINGS.map((r) => ({ v: String(r.value), l: r.short }))].map((o) => <button key={o.v} className={filter === o.v ? 'on' : ''} onClick={() => setFilter(o.v)}>{o.l}</button>)}</div>}
       </div>
 
       {tab === 'watchlist' && (watchlist.length ? <div className="grid">{watchlist.map((it) => <TitleCard key={it.id} item={it} />)}</div>
         : <div className="empty"><h3>Your watchlist is empty</h3><p>Hit + on anything that looks good and it’ll wait for you here.</p></div>)}
+      {tab === 'watchlist' && removed.length > 0 && (
+        <details className="removed-log">
+          <summary>Removed from your watchlist <span className="count">{removed.length}</span></summary>
+          <div className="rated-list">
+            {removed.map((it) => {
+              const info = data.removedInfo[it.id] || {};
+              const rating = RATINGS.find((r) => r.value === it.myRating);
+              const why = info.reason === 'watched' ? `Watched${rating ? ` · ${rating.short}` : ''}` : 'Taken off';
+              return (
+                <div className="rated-row" key={it.id}>
+                  <button className="rated-main" onClick={() => openTitle(it.id)}><Poster item={it} className="tiny" /><span><b>{it.title}</b><span className="muted">{why} {day(info.removed)}{info.added ? ` · added ${day(info.added)}` : ''}</span></span></button>
+                  <span className="row-actions">
+                    {!it.myRating && <button className="btn sm" onClick={() => actions.watchlist(it, true)}>Add back</button>}
+                    <button className="btn sm ghost" title="Delete this record" onClick={() => api.forgetRemoved(it.id).then(reload)}>Forget</button>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </details>
+      )}
       {tab === 'rated' && (rated.length ? (
         <div className="rated-list">
           {rated.map((it) => (
             <div className="rated-row" key={it.id}>
-              <button className="rated-main" onClick={() => openTitle(it.id)}><Poster item={it} className="tiny" /><span><b>{it.title}</b><span className="muted">{yearAndLength(it)} · {it.genres.slice(0, 2).join(', ')}</span></span></button>
+              <button className="rated-main" onClick={() => openTitle(it.id)}><Poster item={it} className="tiny" /><span><b>{it.title}</b><span className="muted">{yearAndLength(it)} · {it.genres.slice(0, 2).join(', ')}{data.ratedAt?.[it.id] ? ` · marked ${day(data.ratedAt[it.id])}` : ''}</span></span></button>
               <RateButtons item={it} size="sm" />
             </div>
           ))}
         </div>
-      ) : <div className="empty"><h3>Nothing here yet</h3><p>Head to Rate and tap through a few {noun(type)} you’ve seen.</p></div>)}
+      ) : <div className="empty"><h3>Nothing here yet</h3><p>Everything you rate or mark as Seen is kept here. Head to Rate and tap through a few {noun(type)} you’ve seen.</p></div>)}
       {tab === 'hidden' && (hidden.length ? (
         <div className="rated-list">{hidden.map((it) => (
           <div className="rated-row" key={it.id}>

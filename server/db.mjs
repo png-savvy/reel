@@ -26,6 +26,8 @@ db.exec(`
     tmdb_checked INTEGER, tmdb_id INTEGER, tmdb_score REAL, backdrop TEXT, trailer TEXT, providers TEXT, cast TEXT,
     poster TEXT, plot TEXT
   );
+  -- History of titles that left the watchlist: when they were added, when they left, and why ('watched' or 'removed').
+  CREATE TABLE IF NOT EXISTS watchlist_log (title_id TEXT PRIMARY KEY, added INTEGER, removed INTEGER NOT NULL, reason TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS recs (source_id TEXT, target_id TEXT, rank INTEGER, PRIMARY KEY (source_id, target_id));
 `);
 // Columns added after the first release: where-to-watch, content ratings (Common Sense Media) and VidAngel availability.

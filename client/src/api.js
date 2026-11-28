@@ -22,6 +22,7 @@ export const api = {
   title: (id, fast) => req(`/title/${id}${fast ? '?fast=1' : ''}`),
   rate: (id, value) => post('/rate', { id, value }),
   watchlist: (id, on) => post('/watchlist', { id, on }),
+  forgetRemoved: (id) => post('/watchlist/forget', { id }),
   dismiss: (id, on) => post('/dismiss', { id, on }),
   importCsv: (csv) => post('/import', { csv }),
 };

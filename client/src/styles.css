@@ -388,3 +388,10 @@ a.source-tile { text-decoration: none; } a.source-tile:hover { border-color: var
 .rule select { width: 100%; min-width: 0; font-weight: 500; font-size: 13px; padding: 0 6px; }
 .sources .source-card .toggle + .toggle { margin-top: 4px; }
 .suggest-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; }
+
+/* Watchlist history */
+.removed-log { margin-top: 28px; border-top: 1px solid var(--border); padding-top: 14px; }
+.removed-log summary { cursor: pointer; font-weight: 600; color: var(--muted); list-style-position: inside; }
+.removed-log[open] summary { margin-bottom: 10px; }
+.removed-log summary .count { margin-left: 6px; }
+.row-actions { display: flex; gap: 6px; flex-shrink: 0; }
