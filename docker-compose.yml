@@ -1,0 +1,16 @@
+# Run Reel on a home server:   docker compose up -d
+# Then open http://<server-address>:4317
+#
+# Reel has no login. Anyone who can reach this port can see and change your ratings,
+# so keep it on your home network (or behind a reverse proxy that adds a login). Don't forward it to the internet.
+services:
+  reel:
+    build: .
+    image: reel:local
+    container_name: reel
+    restart: unless-stopped
+    ports:
+      - "${REEL_PORT:-4317}:4317"
+    volumes:
+      # Your ratings, settings and the catalog. Back up this folder; data/user.db is the part that matters.
+      - ./data:/app/data

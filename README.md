@@ -20,6 +20,7 @@ Reel runs on your own computer. Your ratings never leave it.
 - [First steps in the app](#first-steps-in-the-app)
 - [Where the data comes from](#where-the-data-comes-from)
 - [How scoring works](#how-scoring-works)
+- [Run with Docker (home server)](#run-with-docker-home-server)
 - [Install for developers](#install-for-developers)
 - [Data and licensing notes](#data-and-licensing-notes)
 - [Licence](#licence)
@@ -122,6 +123,37 @@ Hover the small **i** next to any filter for an explanation, or click **How scor
   you've loved, and TMDB "fans also liked" links when a key is connected.
 
 ![TV episode breakdown](docs/tv-episodes.png)
+
+---
+
+## Run with Docker (home server)
+
+For a home server or NAS that already runs Docker. You don't need Node.js installed.
+
+```bash
+git clone https://github.com/png-savvy/reel.git
+cd reel
+docker compose up -d
+```
+
+Then open `http://<server-address>:4317` from any device on your network.
+
+- **The first start takes a few minutes.** The container downloads IMDb's open datasets (about 700 MB) and
+  builds the catalog once. Watch it with `docker compose logs -f`; the page works when you see
+  "Reel is running".
+- **Your data** is in the `data` folder next to `docker-compose.yml`. `data/user.db` holds your ratings,
+  watchlist and settings, so that is the file to back up.
+- **Moving from a normal install:** stop Reel on the old computer, copy its `data/user.db` into the new
+  `data` folder before the first `docker compose up -d`, and everything comes with you.
+- **Different port:** `REEL_PORT=8080 docker compose up -d`, or put `REEL_PORT=8080` in a `.env` file.
+- **Update Reel:** `git pull`, then `docker compose up -d --build`.
+- **Refresh the catalog** (new releases and ratings):
+  `docker compose run --rm reel node server/build-catalog.mjs --refresh --clean`, then
+  `docker compose restart`.
+
+Reel has no login. Anyone who can reach the port can see and change your ratings and settings, so keep it
+on your home network, or put it behind a reverse proxy that adds a login. Don't forward the port to the
+internet.
 
 ---
 
