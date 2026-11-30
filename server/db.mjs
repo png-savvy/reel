@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
+import { ensureCountryTable } from './countries.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // REEL_DATA points the server at another data folder (used to test against a copy of the real data).
@@ -47,6 +48,7 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key='vaSitemap'").get()) {
   db.exec("UPDATE ext SET va_checked = NULL; INSERT INTO settings (key, value) VALUES ('vaSitemap', '1')");
 }
 if (hasCatalog()) db.exec(`ATTACH DATABASE '${CATALOG_PATH.replace(/'/g, "''")}' AS cat`);
+if (hasCatalog()) ensureCountryTable(db, 'cat');
 
 const DEFAULTS = {
   onboarded: false,

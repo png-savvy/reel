@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api.js';
 import { useApp } from './App.jsx';
-import { Poster, RateButtons, Row, ScoreChips, ScoreRing, Skeletons, Slider, TitleCard, Toggle, useEnriched, fmtRuntime, yearSpan, yearAndLength, RATINGS, Icon, InfoTip, StepSlider, CountLine, ServicePicker } from './components.jsx';
+import { Poster, RateButtons, Row, ScoreChips, ScoreRing, Skeletons, Slider, TitleCard, Toggle, useEnriched, fmtRuntime, yearSpan, yearAndLength, RATINGS, Icon, InfoTip, StepSlider, CountLine, ServicePicker, CountryPicker } from './components.jsx';
 
 const noun = (type, n = 2) => (type === 'tv' ? (n === 1 ? 'show' : 'shows') : n === 1 ? 'movie' : 'movies');
 
@@ -204,7 +204,7 @@ export function Discover() {
   const enriched = useEnriched(res.items, !res.loading);
   // Rated or hidden titles drop out of the grid straight away (the toast offers Undo).
   const items = enriched.filter((it) => { const m = merge(it); return !m.dismissed && !(f.hideSeen && m.myRating); });
-  const activeCount = useMemo(() => ['minRtAud', 'minRtAudN', 'minRtCrit', 'minImdb', 'minScore', 'minMeta', 'minWorth', 'yearMin', 'yearMax', 'runtimeMax', 'minVotes', 'maxSeasons', 'minSeasons', 'endedOnly', 'goodEnding', 'consistent', 'retained', 'miniseries'].filter((k) => f[k]).length + (f.genres?.length || 0) + (f.exclude?.length || 0) + (svcKey ? 1 : 0), [f, svcKey]);
+  const activeCount = useMemo(() => ['minRtAud', 'minRtAudN', 'minRtCrit', 'minImdb', 'minScore', 'minMeta', 'minWorth', 'yearMin', 'yearMax', 'runtimeMax', 'minVotes', 'maxSeasons', 'minSeasons', 'endedOnly', 'goodEnding', 'consistent', 'retained', 'miniseries'].filter((k) => f[k]).length + (f.genres?.length || 0) + (f.exclude?.length || 0) + (f.countries?.length || 0) + (svcKey ? 1 : 0), [f, svcKey]);
   const rtNote = <button className="link" onClick={openSettings}>Turn on Rotten Tomatoes scores</button>;
 
   return (
@@ -258,6 +258,11 @@ export function Discover() {
                 <input type="number" min="1" placeholder="max" value={f.maxSeasons || ''} onChange={(e) => set({ maxSeasons: +e.target.value || 0 })} aria-label="Maximum seasons" /></div></div>
           </div>
         )}
+
+        <div className="fgroup">
+          <h3>Country <small>where it was made</small></h3>
+          <CountryPicker type={type} value={f.countries || []} onChange={(countries) => set({ countries })} />
+        </div>
 
         <div className="fgroup">
           <h3>Genres <small>tap to include, again to exclude</small></h3>
@@ -318,12 +323,13 @@ export function RateGrid({ type, compact, onCount }) {
   const [genres, setGenres] = useState([]);
   const [genre, setGenre] = useState('');
   const [decade, setDecade] = useState(0);
+  const [country, setCountry] = useState('');
   const [items, setItems] = useState(null);
   const [done, setDone] = useState(0);
   const loading = useRef(false);
 
   useEffect(() => { api.genres(type).then((g) => setGenres(g.genres.slice(0, 14))); }, [type]);
-  const load = useCallback(() => { loading.current = true; api.queue(type, genre, decade).then((d) => { setItems(d.items); loading.current = false; }); }, [type, genre, decade]);
+  const load = useCallback(() => { loading.current = true; api.queue(type, genre, decade, country).then((d) => { setItems(d.items); loading.current = false; }); }, [type, genre, decade, country]);
   useEffect(() => { setItems(null); load(); }, [load]);
 
   const act = async (item, value) => {
@@ -348,6 +354,7 @@ export function RateGrid({ type, compact, onCount }) {
           <button className={`pill ${!decade ? 'on' : ''}`} onClick={() => setDecade(0)}>Any era</button>
           {[2020, 2010, 2000, 1990, 1980, 1970].map((d) => <button key={d} className={`pill ${decade === d ? 'on' : ''}`} onClick={() => setDecade(d)}>{d}s</button>)}
         </div>
+        <CountryPicker type={type} single value={country ? [country] : []} onChange={(c) => setCountry(c[0] || '')} className="chip-scroll country-pills" onClass="on" anyLabel="Any country" />
       </div>
       <div className={`rate-cards ${compact ? 'compact' : ''}`}>
         {!shown && <Skeletons n={compact ? 6 : 12} />}

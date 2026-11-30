@@ -233,6 +233,19 @@ export function decorate(t, profile, { withPeople = true } = {}) {
 export const rankValue = (d) => (d.score ?? 50) * 0.6 + (d.match ?? 55) * 0.4;
 
 // ---------- Candidate query ----------
+// Hollywood films part-financed abroad are credited to those countries too (Bridge of Spies counts as Indian,
+// Ratatouille as Japanese). So unless the USA is picked, a US co-production only matches English-speaking countries.
+const SHARES_WITH_US = new Set(['US', 'GB', 'CA', 'AU', 'IE', 'NZ']);
+export function countryClause(codes) {
+  const list = (cs) => cs.map((c) => `'${c}'`).join(',');
+  const has = (cs) => `EXISTS (SELECT 1 FROM title_country tc WHERE tc.title_id = t.id AND tc.country IN (${list(cs)}))`;
+  if (codes.includes('US')) return has(codes);
+  const open = codes.filter((c) => SHARES_WITH_US.has(c)), strict = codes.filter((c) => !SHARES_WITH_US.has(c));
+  const parts = [];
+  if (open.length) parts.push(has(open));
+  if (strict.length) parts.push(`(${has(strict)} AND NOT ${has(['US'])})`);
+  return `(${parts.join(' OR ')})`;
+}
 export function buildWhere(f) {
   const where = ['t.type = @type'];
   const p = { type: f.type };
@@ -247,6 +260,9 @@ export function buildWhere(f) {
   cmp('runtimeMax', 't.runtime <= @runtimeMax');
   (f.genres || []).forEach((g, i) => { where.push(`(',' || t.genres || ',') LIKE @g${i}`); p[`g${i}`] = `%,${g},%`; });
   (f.exclude || []).forEach((g, i) => { where.push(`(',' || IFNULL(t.genres,'') || ',') NOT LIKE @x${i}`); p[`x${i}`] = `%,${g},%`; });
+  // Country of origin: any of the chosen countries (co-productions count for each country involved).
+  const cs = (f.countries || []).filter((c) => /^[A-Z]{2}$/.test(c));
+  if (cs.length) where.push(countryClause(cs));
   if (f.hideSeen) where.push('(r.value IS NULL OR r.value = 0)');
   if (f.hideWatchlisted) where.push('w.title_id IS NULL');
   where.push('NOT EXISTS (SELECT 1 FROM dismissed d WHERE d.title_id = t.id)');

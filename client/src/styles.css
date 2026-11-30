@@ -395,3 +395,9 @@ a.source-tile { text-decoration: none; } a.source-tile:hover { border-color: var
 .removed-log[open] summary { margin-bottom: 10px; }
 .removed-log summary .count { margin-left: 6px; }
 .row-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+/* Country filter */
+.country-more { font-size: 12.5px; font-weight: 600; padding: 4px 8px; border-radius: 4px; background: var(--surface2); border: 1px solid var(--border); color: var(--muted); max-width: 130px; }
+.country-pills button { height: 32px; padding: 0 14px; border-radius: 4px; background: var(--surface2); border: 1px solid var(--border); font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--muted); flex-shrink: 0; }
+.country-pills button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.country-pills .country-more { height: 32px; flex-shrink: 0; }

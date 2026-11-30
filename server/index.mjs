@@ -2,8 +2,9 @@ import path from 'node:path';
 import fs from 'node:fs';
 import express from 'express';
 import { db, ROOT, hasCatalog, getSetting, setSetting, allSettings } from './db.mjs';
+import { fetchCountries, storeCountries, COUNTRY_TTL } from './countries.mjs';
 import { enrich, sourcesEnabled, testKey, rtStatus, vaDetail, vaStatus } from './providers.mjs';
-import { candidates, contentRules, decorate, getProfile, invalidateProfile, invalidateRules, passesExternal, rankValue, selectTitles } from './engine.mjs';
+import { candidates, contentRules, decorate, getProfile, invalidateProfile, invalidateRules, passesExternal, rankValue, selectTitles, countryClause } from './engine.mjs';
 import { tvVerdicts } from './tvstats.mjs';
 
 const app = express();
@@ -257,9 +258,11 @@ app.get('/api/queue', needCatalog, wrap((req, res) => {
   const type = req.query.type === 'tv' ? 'tv' : 'movie';
   const genre = req.query.genre || null;
   const decade = parseInt(req.query.decade || '', 10);
+  const country = /^[A-Z]{2}$/.test(req.query.country || '') ? req.query.country : null;
   const where = ['t.type=@type', 'r.title_id IS NULL', 'NOT EXISTS (SELECT 1 FROM dismissed d WHERE d.title_id=t.id)'];
   const p = { type };
   if (genre) { where.push("(',' || t.genres || ',') LIKE @g"); p.g = `%,${genre},%`; }
+  if (country) where.push(countryClause([country]));
   if (Number.isFinite(decade)) { where.push('t.year BETWEEN @d0 AND @d1'); p.d0 = decade; p.d1 = decade + 9; }
   const rows = db.prepare(selectTitles('WHERE ' + where.join(' AND '), 'ORDER BY t.votes DESC LIMIT 18')).all(p);
   res.json({ items: rows.map((r) => decorate(r, null, { withPeople: false })) });
@@ -339,6 +342,13 @@ app.get('/api/genres', needCatalog, wrap((req, res) => {
   res.json({ genres: Object.entries(counts).filter(([, n]) => n >= 40).sort((a, b) => b[1] - a[1]).map(([g]) => g) });
 }));
 
+// Countries that have enough well-known titles to be worth offering as a filter, biggest first.
+app.get('/api/countries', needCatalog, wrap((req, res) => {
+  const type = req.query.type === 'tv' ? 'tv' : 'movie';
+  const rows = db.prepare('SELECT tc.country code, count(*) n FROM title_country tc JOIN titles t ON t.id = tc.title_id WHERE t.type = ? AND t.votes >= 2000 GROUP BY tc.country HAVING n >= 15 ORDER BY n DESC').all(type);
+  res.json({ ready: rows.length > 0, loading: countriesLoading, countries: rows });
+}));
+
 // ---------- title detail ----------
 app.get('/api/title/:id', needCatalog, wrap(async (req, res) => {
   const id = req.params.id;
@@ -369,6 +379,7 @@ app.get('/api/title/:id', needCatalog, wrap(async (req, res) => {
   } else d.similarLabel = 'Fans also liked';
   d.similar = decorated(similar, row.type);
   d.vaBlocked = vaStatus().blocked;
+  d.countries = db.prepare('SELECT country FROM title_country WHERE title_id=?').pluck().all(id);
   res.json(d);
 }));
 
@@ -462,6 +473,19 @@ if (fs.existsSync(dist)) {
   app.use(express.static(dist));
   app.use((req, res, next) => (req.method === 'GET' && !req.path.startsWith('/api/') ? res.sendFile(path.join(dist, 'index.html')) : next()));
 }
+
+// Country-of-origin data is downloaded in the background when it is missing or a month old.
+let countriesLoading = false;
+async function refreshCountries() {
+  if (!hasCatalog()) return;
+  const at = db.prepare("SELECT value FROM cat.meta WHERE key='countries_at'").pluck().get();
+  if (at && Date.now() - Date.parse(at) < COUNTRY_TTL) return;
+  countriesLoading = true;
+  try { console.log('[countries] stored', storeCountries(db, await fetchCountries(console.warn), 'cat'), 'title/country pairs'); bustLists(); }
+  catch (e) { console.warn('[countries]', e.message); }
+  countriesLoading = false;
+}
+refreshCountries();
 
 const PORT = process.env.PORT || 4317;
 // Local-only by default: there is no login, so don't expose ratings and API keys to the whole network.

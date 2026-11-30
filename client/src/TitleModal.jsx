@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from './api.js';
 import { useApp } from './App.jsx';
-import { Modal, Poster, RateButtons, ScoreRing, TitleCard, fmtRuntime, fmtVotes, yearSpan, scoreTone, useEnriched, CONTENT_CATS, LEVELS, Dots } from './components.jsx';
+import { Modal, Poster, RateButtons, ScoreRing, TitleCard, fmtRuntime, fmtVotes, yearSpan, scoreTone, useEnriched, CONTENT_CATS, LEVELS, Dots, countryName } from './components.jsx';
 
 const epColor = (r) => {
   // 5.0 → red, 7.5 → amber, 9.5 → green
@@ -48,7 +48,7 @@ export function TitleModal({ id, onClose }) {
           <div className="eyebrow">{isTv ? (item.kind === 'tvMiniSeries' ? 'Miniseries' : 'TV series') : 'Movie'}{item.rated ? ` · ${item.rated}` : ''}</div>
           <h1>{item.title}</h1>
           <div className="pick-meta">
-            {[yearSpan(item), isTv ? (item.tv ? `${item.tv.seasons} season${item.tv.seasons > 1 ? 's' : ''} · ${item.tv.eps} episodes` : null) : fmtRuntime(item.runtime), item.genres.join(', ')].filter(Boolean).join('  ·  ')}
+            {[yearSpan(item), isTv ? (item.tv ? `${item.tv.seasons} season${item.tv.seasons > 1 ? 's' : ''} · ${item.tv.eps} episodes` : null) : fmtRuntime(item.runtime), item.genres.join(', '), item.countries?.length ? item.countries.map(countryName).join(', ') : null].filter(Boolean).join('  ·  ')}
           </div>
           {item.directors && <div className="muted small">{isTv ? 'Written by' : 'Directed by'} {item.directors}</div>}
 

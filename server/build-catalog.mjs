@@ -9,6 +9,7 @@ import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 import Database from 'better-sqlite3';
 import { computeTvStats, bayes } from './tvstats.mjs';
+import { fetchCountries, storeCountries } from './countries.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = path.join(ROOT, 'data', 'raw');
@@ -174,6 +175,10 @@ async function main() {
   meta.run('built_at', new Date().toISOString());
   meta.run('mean_movie', String(mean.movie));
   meta.run('mean_tv', String(mean.tv));
+  try {
+    log('downloading country of origin from Wikidata…');
+    log('countries stored for', storeCountries(db, await fetchCountries(log)), 'title/country pairs');
+  } catch (e) { log('country data skipped (Reel will retry when it starts):', e.message); }
   db.exec('VACUUM');
   db.close();
   fs.renameSync(TMP, OUT);

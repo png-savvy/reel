@@ -390,3 +390,34 @@ export function Modal({ onClose, children, className = '', label }) {
     </div>
   );
 }
+
+// ---------- Country of origin ----------
+/** One-tap countries: the ones best known for film and TV outside Hollywood, plus the US. */
+export const QUICK_COUNTRIES = ['IN', 'KR', 'JP', 'GB', 'FR', 'CN', 'HK', 'IT', 'DE', 'ES', 'US'];
+const SHORT_COUNTRY = { GB: 'UK', US: 'USA', KR: 'South Korea', HK: 'Hong Kong', SU: 'Soviet Union' };
+let regionNames; try { regionNames = new Intl.DisplayNames(['en'], { type: 'region' }); } catch { regionNames = null; }
+export const countryName = (code) => { if (SHORT_COUNTRY[code]) return SHORT_COUNTRY[code]; try { return regionNames?.of(code) || code; } catch { return code; } };
+
+/** Country buttons plus a "More countries" menu. `value` is a list of ISO codes; with `single`, at most one. */
+export function CountryPicker({ type, value = [], onChange, single, className = 'genre-chips', onClass = 'inc', anyLabel }) {
+  const [info, setInfo] = useState(null);
+  useEffect(() => { let live = true; api.countries(type).then((d) => live && setInfo(d)).catch(() => {}); return () => { live = false; }; }, [type]);
+  if (info && !info.ready) return <p className="muted small">{info.loading ? 'Country data is downloading (about a minute). Reopen this page shortly.' : 'Country data isn’t available yet. Reel fetches it when it starts; check your connection and restart.'}</p>;
+  const have = new Set((info?.countries || []).map((c) => c.code));
+  const quick = QUICK_COUNTRIES.filter((c) => !info || have.has(c));
+  const shown = [...quick, ...value.filter((c) => !quick.includes(c))];
+  const more = (info?.countries || []).filter((c) => !shown.includes(c.code)).sort((a, b) => countryName(a.code).localeCompare(countryName(b.code)));
+  const toggle = (c) => onChange(value.includes(c) ? value.filter((x) => x !== c) : single ? [c] : [...value, c]);
+  return (
+    <div className={className}>
+      {anyLabel && <button className={!value.length ? onClass : ''} onClick={() => onChange([])}>{anyLabel}</button>}
+      {shown.map((c) => <button key={c} className={value.includes(c) ? onClass : ''} aria-pressed={value.includes(c)} onClick={() => toggle(c)}>{!single && value.includes(c) ? '✓ ' : ''}{countryName(c)}</button>)}
+      {more.length > 0 && (
+        <select className="country-more" value="" aria-label="More countries" onChange={(e) => e.target.value && toggle(e.target.value)}>
+          <option value="">More…</option>
+          {more.map((c) => <option key={c.code} value={c.code}>{countryName(c.code)} ({c.n.toLocaleString()})</option>)}
+        </select>
+      )}
+    </div>
+  );
+}
