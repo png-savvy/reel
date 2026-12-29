@@ -8,6 +8,7 @@ const post = (path, body) => req(path, { method: 'POST', headers: { 'Content-Typ
 
 export const api = {
   status: () => req('/status'),
+  refreshCatalog: () => post('/catalog/refresh', {}),
   saveSettings: (s) => post('/settings', s),
   testKey: (kind, key) => post('/settings/test', { kind, key }),
   discover: (f, cursor = 0, signal) => req(`/discover?f=${encodeURIComponent(JSON.stringify(f))}&cursor=${cursor}`, { signal }),

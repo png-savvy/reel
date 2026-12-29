@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api } from './api.js';
 import { useApp } from './App.jsx';
 import { Modal, Toggle, ServicePicker, ContentSettings } from './components.jsx';
@@ -68,6 +68,16 @@ export function Sources() {
 export function SettingsModal({ onClose }) {
   const { status, refreshStatus } = useApp();
   const [region, setRegion] = useState(status.settings.region || 'US');
+  const cr = status.catalogRefresh;
+  useEffect(() => {
+    if (!cr?.running) return;
+    const t = setInterval(refreshStatus, 3000);
+    return () => clearInterval(t);
+  }, [cr?.running, refreshStatus]);
+  const triggerRefresh = async () => {
+    await api.refreshCatalog().catch(() => {});
+    refreshStatus();
+  };
   return (
     <Modal onClose={onClose} className="settings" label="Settings">
       <div className="detail-pad">
@@ -83,7 +93,23 @@ export function SettingsModal({ onClose }) {
         <div className="source-card"><ServicePicker /></div>
         <h3>Content filters</h3>
         <div className="sources"><ContentSettings /></div>
-        <p className="muted small">Catalog last built {status.builtAt ? new Date(status.builtAt).toLocaleDateString() : '—'}. Run <code>npm run catalog -- --refresh</code> to pull the latest titles and ratings.</p>
+        <h3>Catalog updates</h3>
+        <div className="source-card">
+          <div className="kf-head">
+            <b>Movies &amp; TV catalog</b>
+            {cr?.running ? <span className="tag">Refreshing…</span> : <span className="tag ok">Auto · {cr?.weekday || 'Tuesday'}s</span>}
+          </div>
+          <p className="muted small">
+            Last updated {status.builtAt ? new Date(status.builtAt).toLocaleDateString() : '—'}.
+            {' '}Automatically pulls new movies, TV shows and updated ratings every {cr?.weekday || 'Tuesday'} at 4:00 AM
+            {cr?.nextAt ? ` (next: ${new Date(cr.nextAt).toLocaleDateString()})` : ''}.
+          </p>
+          {cr?.running && cr?.stage && <p className="muted small">Status: {cr.stage}</p>}
+          {cr?.lastError && !cr?.running && <p className="bad small">Last refresh failed: {cr.lastError}</p>}
+          <button className="btn sm" disabled={cr?.running} onClick={triggerRefresh}>
+            {cr?.running ? 'Refreshing catalog…' : 'Refresh now'}
+          </button>
+        </div>
         <div className="modal-foot"><button className="btn primary" onClick={onClose}>Done</button></div>
       </div>
     </Modal>

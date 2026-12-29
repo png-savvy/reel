@@ -47,8 +47,28 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key='freeBackfill'").get()) {
 if (!db.prepare("SELECT 1 FROM settings WHERE key='vaSitemap'").get()) {
   db.exec("UPDATE ext SET va_checked = NULL; INSERT INTO settings (key, value) VALUES ('vaSitemap', '1')");
 }
-if (hasCatalog()) db.exec(`ATTACH DATABASE '${CATALOG_PATH.replace(/'/g, "''")}' AS cat`);
-if (hasCatalog()) ensureCountryTable(db, 'cat');
+let catalogAttached = false;
+export function attachCatalog() {
+  if (!hasCatalog()) return false;
+  if (catalogAttached) return true;
+  db.exec(`ATTACH DATABASE '${CATALOG_PATH.replace(/'/g, "''")}' AS cat`);
+  ensureCountryTable(db, 'cat');
+  catalogAttached = true;
+  return true;
+}
+/** Atomically swap a newly built catalog file into place without restarting the server. */
+export function swapCatalog(stagedPath) {
+  if (catalogAttached) {
+    db.exec('DETACH DATABASE cat');
+    catalogAttached = false;
+  }
+  try {
+    fs.renameSync(stagedPath, CATALOG_PATH);
+  } finally {
+    attachCatalog();
+  }
+}
+attachCatalog();
 
 const DEFAULTS = {
   onboarded: false,

@@ -12,13 +12,20 @@ import { computeTvStats, bayes } from './tvstats.mjs';
 import { fetchCountries, storeCountries } from './countries.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const RAW = path.join(ROOT, 'data', 'raw');
-const OUT = path.join(ROOT, 'data', 'catalog.db');
+const DATA = process.env.REEL_DATA || path.join(ROOT, 'data');
+const RAW = path.join(DATA, 'raw');
+const OUT = path.join(DATA, 'catalog.db');
 const TMP = OUT + '.building';
 const FILES = ['title.ratings', 'title.basics', 'title.episode', 'title.crew', 'name.basics'];
 const MIN_VOTES = { movie: 400, tv: 300 };
+// Specific IMDb IDs to always include even if they fall below MIN_VOTES.
+const ALWAYS_INCLUDE = new Set([
+  'tt0103092', // Tinpis Run (1991)
+  'tt6039790', // Lukim Yu (2016)
+]);
 const refresh = process.argv.includes('--refresh');
 const clean = process.argv.includes('--clean'); // delete the raw downloads afterwards to save ~700 MB
+const stage = process.argv.includes('--stage'); // leave output at catalog.db.building so a running server can swap it atomically
 
 const log = (...a) => console.log(`[catalog ${new Date().toTimeString().slice(0, 8)}]`, ...a);
 
@@ -90,10 +97,11 @@ async function main() {
     const type = TYPE[c[1]];
     if (!type || c[4] === '1') continue;
     const r = ratings.get(c[0]);
-    if (!r || r[1] < MIN_VOTES[type]) continue;
-    insTitle.run(c[0], type, c[2], c[3] !== c[2] ? c[3] : null, int(c[5]), int(c[6]), int(c[7]), nul(c[8]), r[0], r[1], c[1]);
+    const pinned = ALWAYS_INCLUDE.has(c[0]);
+    if (!pinned && (!r || r[1] < MIN_VOTES[type])) continue;
+    insTitle.run(c[0], type, c[2], c[3] !== c[2] ? c[3] : null, int(c[5]), int(c[6]), int(c[7]), nul(c[8]), r ? r[0] : null, r ? r[1] : 0, c[1]);
     kept.set(c[0], type);
-    sums[type][0] += r[0] * r[1]; sums[type][1] += r[1];
+    if (r) { sums[type][0] += r[0] * r[1]; sums[type][1] += r[1]; }
   }
   db.exec('COMMIT');
   log('kept', kept.size, 'titles');
@@ -154,9 +162,9 @@ async function main() {
   const epsOf = db.prepare('SELECT season, episode, rating, votes FROM episodes WHERE parent=? ORDER BY season, episode');
   db.exec('BEGIN');
   for (const t of db.prepare('SELECT id,type,rating,votes,end_year FROM titles').all()) {
-    const b = bayes(t.rating, t.votes, mean[t.type], t.type === 'movie' ? 2500 : 1500);
+    const b = t.rating != null ? bayes(t.rating, t.votes, mean[t.type], t.type === 'movie' ? 2500 : 1500) : null;
     updB.run(b, t.id);
-    if (t.type === 'tv') {
+    if (t.type === 'tv' && b != null) {
       const s = computeTvStats(epsOf.all(t.id), { rating: t.rating, bayes: b, ended: t.end_year != null });
       if (s) insStats.run(t.id, s.seasons, s.eps, s.epAvg, s.consistency, s.landing, s.retention, s.hypeGap,
         s.peakSeason, s.goodThrough, s.worth, JSON.stringify(s.seasonMeans), t.end_year != null ? 1 : 0);
@@ -181,9 +189,10 @@ async function main() {
   } catch (e) { log('country data skipped (Reel will retry when it starts):', e.message); }
   db.exec('VACUUM');
   db.close();
-  fs.renameSync(TMP, OUT);
+  if (!stage) fs.renameSync(TMP, OUT);
   if (clean) for (const f of FILES) fs.rmSync(path.join(RAW, `${f}.tsv.gz`), { force: true });
-  log('done →', OUT, `${(fs.statSync(OUT).size / 1e6).toFixed(0)} MB`);
+  const target = stage ? TMP : OUT;
+  log('done →', target, `${(fs.statSync(target).size / 1e6).toFixed(0)} MB`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

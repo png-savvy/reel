@@ -83,8 +83,9 @@ Double-click the same starter. It opens in a few seconds.
 
 ### Updating, moving and removing
 
-- **Fresh ratings and new releases:** delete the file `data/catalog.db` and start Reel again. It rebuilds the
-  catalog with the latest data.
+- **Fresh ratings and new releases:** Reel automatically refreshes its movie and TV catalog in the background
+  every **Tuesday at 4:00 AM** (or on the next launch if the app was closed), and you can also trigger a
+  refresh anytime from **Settings**.
 - **Your ratings, watchlist and settings** live in `data/user.db`. Copy that file to back it up or move it to
   another computer.
 - **Uninstall:** delete the Reel folder. Nothing is installed anywhere else (apart from Node.js).

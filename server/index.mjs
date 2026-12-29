@@ -6,6 +6,7 @@ import { fetchCountries, storeCountries, COUNTRY_TTL } from './countries.mjs';
 import { enrich, sourcesEnabled, testKey, rtStatus, vaDetail, vaStatus } from './providers.mjs';
 import { candidates, contentRules, decorate, getProfile, invalidateProfile, invalidateRules, passesExternal, rankValue, selectTitles, countryClause } from './engine.mjs';
 import { tvVerdicts } from './tvstats.mjs';
+import { refreshStatus, triggerCatalogRefresh, startCatalogScheduler } from './refresh.mjs';
 
 const app = express();
 app.use(express.json({ limit: '8mb' }));
@@ -30,7 +31,7 @@ const publicSettings = () => {
   return { ...s, onlyMyServices: onlyMyServices(), tmdbKey: undefined, omdbKey: undefined, hasTmdb: !!s.tmdbKey, hasOmdb: !!s.omdbKey };
 };
 app.get('/api/status', wrap((req, res) => {
-  const out = { catalog: hasCatalog(), settings: publicSettings(), sources: sourcesEnabled(), rt: rtStatus(), va: vaStatus() };
+  const out = { catalog: hasCatalog(), settings: publicSettings(), sources: sourcesEnabled(), rt: rtStatus(), va: vaStatus(), catalogRefresh: refreshStatus() };
   if (out.catalog) {
     out.builtAt = db.prepare("SELECT value FROM meta WHERE key='built_at'").get()?.value;
     out.counts = Object.fromEntries(db.prepare('SELECT type, count(*) n FROM titles GROUP BY type').all().map((r) => [r.type, r.n]));
@@ -38,6 +39,11 @@ app.get('/api/status', wrap((req, res) => {
     out.watchlist = db.prepare('SELECT count(*) n FROM watchlist').get().n;
   }
   res.json(out);
+}));
+
+app.post('/api/catalog/refresh', wrap((req, res) => {
+  const r = triggerCatalogRefresh({ reason: 'manual' });
+  res.json({ ...r, catalogRefresh: refreshStatus() });
 }));
 
 app.post('/api/settings', wrap(async (req, res) => {
@@ -486,6 +492,15 @@ async function refreshCountries() {
   countriesLoading = false;
 }
 refreshCountries();
+
+startCatalogScheduler({
+  getBuiltAt: () => (hasCatalog() ? db.prepare("SELECT value FROM cat.meta WHERE key='built_at'").pluck().get() : null),
+  onReload: () => {
+    acronyms = null;
+    bustLists();
+    refreshCountries();
+  },
+});
 
 const PORT = process.env.PORT || 4317;
 // Local-only by default: there is no login, so don't expose ratings and API keys to the whole network.

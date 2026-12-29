@@ -200,7 +200,6 @@ function addContent(out, t, rules, showVa) {
   }
 }
 
-const peopleOf = db.prepare('SELECT person_id FROM title_people WHERE title_id=?');
 let ruleCache = { at: 0 };
 const liveRules = () => {
   if (Date.now() - ruleCache.at > 1000) ruleCache = { at: Date.now(), rules: contentRules(), va: !!getSetting('vidangel') };
@@ -208,7 +207,9 @@ const liveRules = () => {
 };
 export const invalidateRules = () => { ruleCache = { at: 0 }; };
 export function decorate(t, profile, { withPeople = true } = {}) {
-  if (withPeople && profile && Object.keys(profile.people).length) t._people = peopleOf.all(t.id).map((r) => r.person_id);
+  if (withPeople && profile && Object.keys(profile.people).length) {
+    t._people = db.prepare('SELECT person_id FROM title_people WHERE title_id=?').all(t.id).map((r) => r.person_id);
+  }
   const { match, reasons } = tasteMatch(t, profile);
   const score = reelScore(t);
   const out = {

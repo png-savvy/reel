@@ -288,14 +288,13 @@ async function vaCatalog() {
   return vaCat;
 }
 // The sitemap has titles but no years. When several films share a name, VidAngel's copies go to the best-known ones.
-const sameName = hasCatalog() ? db.prepare('SELECT id FROM cat.titles WHERE type=? AND title=? COLLATE NOCASE ORDER BY votes DESC LIMIT 12') : null;
 async function fetchVa(title) {
   const cat = await vaCatalog();
   const kind = title.type === 'movie' ? 'movie' : 'show';
   const slugs = cat[kind][vaSlug(title.title)] || [];
   let slug = null;
   if (slugs.length) {
-    const rank = sameName ? sameName.all(title.type, title.title).findIndex((r) => r.id === title.id) : 0;
+    const rank = hasCatalog() ? db.prepare('SELECT id FROM cat.titles WHERE type=? AND title=? COLLATE NOCASE ORDER BY votes DESC LIMIT 12').all(title.type, title.title).findIndex((r) => r.id === title.id) : 0;
     if (rank >= 0 && rank < slugs.length) slug = slugs.length === 1 ? slugs[0] : slugs[rank];
   }
   let old; try { old = JSON.parse(getExt.get(title.id)?.va || 'null'); } catch { old = null; }
