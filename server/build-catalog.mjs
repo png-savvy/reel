@@ -17,10 +17,11 @@ const RAW = path.join(DATA, 'raw');
 const OUT = path.join(DATA, 'catalog.db');
 const TMP = OUT + '.building';
 const FILES = ['title.ratings', 'title.basics', 'title.episode', 'title.crew', 'name.basics'];
-const MIN_VOTES = { movie: 400, tv: 300 };
+const MIN_VOTES = { movie: 10, tv: 300 };
 // Specific IMDb IDs to always include even if they fall below MIN_VOTES.
 const ALWAYS_INCLUDE = new Set([
   'tt0103092', // Tinpis Run (1991)
+  'tt0354130', // Tukana: Husat i Asua? (1984)
   'tt6039790', // Lukim Yu (2016)
 ]);
 const refresh = process.argv.includes('--refresh');
